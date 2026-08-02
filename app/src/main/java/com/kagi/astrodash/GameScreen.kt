@@ -87,16 +87,20 @@ fun GameScreen() {
                     strokeWidth = 2f
                 )
             }
+        }
 
             obstacles.forEach { obs ->
-                val centerX = laneWidth * obs.lane + laneWidth / 2f
-                drawCircle(
-                    color = Color(0xFFFF5555),
-                    radius = 40f,
-                    center = Offset(centerX, obs.y)
+                Image(
+                    painter = painterResource(id = R.drawable.ic_meteor),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(60.dp)
+                        .offset(
+                            x = laneWidthDp * obs.lane + (laneWidthDp - 60.dp) / 2,
+                            y = with(androidx.compose.ui.platform.LocalDensity.current) { obs.y.toDp() } - 30.dp
+                        )
                 )
             }
-        }
 
         // Oyuncu görseli - şeride göre yatayda kayar, altta sabit dikey konumda durur
         Image(
