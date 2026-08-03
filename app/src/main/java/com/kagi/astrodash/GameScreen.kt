@@ -1,10 +1,12 @@
 package com.kagi.astrodash
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -30,6 +32,10 @@ import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 data class Obstacle(var lane: Int, var y: Float)
+data class Star(var x: Float, var y: Float, var speed: Float, var radius: Float)
+
+private const val PREFS_NAME = "astrodash_prefs"
+private const val KEY_HIGH_SCORE = "high_score"
 
 @Composable
 fun GameScreen() {
@@ -40,9 +46,15 @@ fun GameScreen() {
     var speed by remember { mutableStateOf(10f) }
     var isJumping by remember { mutableStateOf(false) }
     var jumpOffset by remember { mutableStateOf(0f) }
+    var isSoundOn by remember { mutableStateOf(true) }
     val obstacles = remember { mutableStateListOf<Obstacle>() }
+    val stars = remember { mutableStateListOf<Star>() }
+    var starsInitialized by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    var highScore by remember { mutableStateOf(prefs.getInt(KEY_HIGH_SCORE, 0)) }
+
     val soundPool = remember {
         SoundPool.Builder()
             .setMaxStreams(4)
@@ -59,13 +71,19 @@ fun GameScreen() {
     val pointSoundId = remember { soundPool.load(context, R.raw.point_sound, 1) }
     val gameoverSoundId = remember { soundPool.load(context, R.raw.gameover_sound, 1) }
 
+    fun playSound(id: Int) {
+        if (isSoundOn) {
+            soundPool.play(id, 1f, 1f, 1, 0, 1f)
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose { soundPool.release() }
     }
 
     LaunchedEffect(isJumping) {
         if (isJumping) {
-            soundPool.play(jumpSoundId, 1f, 1f, 1, 0, 1f)
+            playSound(jumpSoundId)
             val steps = 30
             for (i in 0 until steps) {
                 val progress = i / steps.toFloat()
@@ -79,7 +97,20 @@ fun GameScreen() {
 
     LaunchedEffect(isGameOver) {
         if (isGameOver) {
-            soundPool.play(gameoverSoundId, 1f, 1f, 1, 0, 1f)
+            playSound(gameoverSoundId)
+            if (score > highScore) {
+                highScore = score
+                prefs.edit().putInt(KEY_HIGH_SCORE, highScore).apply()
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(16L)
+            stars.forEach { star ->
+                star.y += star.speed
+            }
         }
     }
 
@@ -104,7 +135,7 @@ fun GameScreen() {
             if (passed.isNotEmpty()) {
                 score += passed.size
                 obstacles.removeAll(passed)
-                soundPool.play(pointSoundId, 1f, 1f, 1, 0, 1f)
+                playSound(pointSoundId)
             }
 
             val playerY = 1500f
@@ -114,7 +145,7 @@ fun GameScreen() {
                         !isJumping
             }
             if (collided) {
-                soundPool.play(collisionSoundId, 1f, 1f, 1, 0, 1f)
+                playSound(collisionSoundId)
                 isGameOver = true
             }
         }
@@ -149,6 +180,33 @@ fun GameScreen() {
         val laneWidthDp = maxWidth / 3
         val playerSizeDp = 90.dp
         val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }
+        val heightPx = with(density) { maxHeight.toPx() }
+
+        if (!starsInitialized && widthPx > 0f && heightPx > 0f) {
+            repeat(40) {
+                stars.add(
+                    Star(
+                        x = Random.nextFloat() * widthPx,
+                        y = Random.nextFloat() * heightPx,
+                        speed = Random.nextFloat() * 3f + 1f,
+                        radius = Random.nextFloat() * 3f + 1f
+                    )
+                )
+            }
+            starsInitialized = true
+        }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            stars.forEach { star ->
+                if (star.y > size.height) star.y = 0f
+                drawCircle(
+                    color = Color(0x88FFFFFF),
+                    radius = star.radius,
+                    center = Offset(star.x, star.y)
+                )
+            }
+        }
 
         if (hasStarted) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -198,6 +256,15 @@ fun GameScreen() {
             )
         }
 
+        Text(
+            text = if (isSoundOn) "🔊" else "🔇",
+            fontSize = 28.sp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = (-20).dp, y = 40.dp)
+                .clickable { isSoundOn = !isSoundOn }
+        )
+
         if (!hasStarted) {
             Column(
                 modifier = Modifier.align(Alignment.Center),
@@ -208,6 +275,12 @@ fun GameScreen() {
                     color = Color.White,
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "En iyi skor: $highScore",
+                    color = Color(0xFFFFD23F),
+                    fontSize = 18.sp,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
                 Button(
                     onClick = { restartGame() },
@@ -228,6 +301,12 @@ fun GameScreen() {
                     color = Color.White,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "En iyi skor: $highScore",
+                    color = Color(0xFFFFD23F),
+                    fontSize = 18.sp,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
                 Button(
                     onClick = { restartGame() },
