@@ -5,9 +5,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,20 +30,42 @@ data class Obstacle(var lane: Int, var y: Float)
 
 @Composable
 fun GameScreen() {
+    var hasStarted by remember { mutableStateOf(false) }
     var playerLane by remember { mutableStateOf(1) }
     var score by remember { mutableStateOf(0) }
     var isGameOver by remember { mutableStateOf(false) }
+    var speed by remember { mutableStateOf(10f) }
+    var isJumping by remember { mutableStateOf(false) }
+    var jumpOffset by remember { mutableStateOf(0f) }
     val obstacles = remember { mutableStateListOf<Obstacle>() }
 
-    LaunchedEffect(isGameOver) {
+    LaunchedEffect(isJumping) {
+        if (isJumping) {
+            val steps = 30
+            for (i in 0 until steps) {
+                val progress = i / steps.toFloat()
+                jumpOffset = -220f * kotlin.math.sin(progress * Math.PI).toFloat()
+                delay(12L)
+            }
+            jumpOffset = 0f
+            isJumping = false
+        }
+    }
+
+    LaunchedEffect(hasStarted, isGameOver) {
+        if (!hasStarted) return@LaunchedEffect
         var frame = 0
         while (!isGameOver) {
             delay(16L)
             frame++
 
-            obstacles.forEach { it.y += 12f }
+            obstacles.forEach { it.y += speed }
 
-            if (frame % 60 == 0) {
+            if (frame % 400 == 0) {
+                speed += 1f
+            }
+
+            if (frame % 130 == 0) {
                 obstacles.add(Obstacle(lane = Random.nextInt(0, 3), y = -100f))
             }
 
@@ -51,7 +77,9 @@ fun GameScreen() {
 
             val playerY = 1500f
             val collided = obstacles.any {
-                it.lane == playerLane && it.y in (playerY - 80f)..(playerY + 80f)
+                it.lane == playerLane &&
+                        it.y in (playerY - 30f)..(playerY + 30f) &&
+                        !isJumping
             }
             if (collided) {
                 isGameOver = true
@@ -59,35 +87,48 @@ fun GameScreen() {
         }
     }
 
+    fun restartGame() {
+        playerLane = 1
+        score = 0
+        isGameOver = false
+        speed = 10f
+        isJumping = false
+        jumpOffset = 0f
+        obstacles.clear()
+        hasStarted = true
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0B0B2A))
-            .pointerInput(Unit) {
+            .pointerInput(hasStarted, isGameOver) {
                 detectDragGestures { change, dragAmount ->
                     change.consume()
-                    if (!isGameOver) {
+                    if (hasStarted && !isGameOver) {
                         if (dragAmount.x > 20 && playerLane < 2) playerLane++
                         if (dragAmount.x < -20 && playerLane > 0) playerLane--
+                        if (dragAmount.y < -20 && !isJumping) isJumping = true
                     }
                 }
             }
     ) {
         val laneWidthDp = maxWidth / 3
         val playerSizeDp = 90.dp
+        val density = LocalDensity.current
 
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val laneWidth = size.width / 3f
-
-            for (i in 1..2) {
-                drawLine(
-                    color = Color(0x33FFFFFF),
-                    start = Offset(laneWidth * i, 0f),
-                    end = Offset(laneWidth * i, size.height),
-                    strokeWidth = 2f
-                )
+        if (hasStarted) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val laneWidth = size.width / 3f
+                for (i in 1..2) {
+                    drawLine(
+                        color = Color(0x33FFFFFF),
+                        start = Offset(laneWidth * i, 0f),
+                        end = Offset(laneWidth * i, size.height),
+                        strokeWidth = 2f
+                    )
+                }
             }
-        }
 
             obstacles.forEach { obs ->
                 Image(
@@ -97,41 +138,71 @@ fun GameScreen() {
                         .size(60.dp)
                         .offset(
                             x = laneWidthDp * obs.lane + (laneWidthDp - 60.dp) / 2,
-                            y = with(androidx.compose.ui.platform.LocalDensity.current) { obs.y.toDp() } - 30.dp
+                            y = with(density) { obs.y.toDp() } - 30.dp
                         )
                 )
             }
 
-        // Oyuncu görseli - şeride göre yatayda kayar, altta sabit dikey konumda durur
-        Image(
-            painter = painterResource(id = R.drawable.player_human),
-            contentDescription = null,
-            modifier = Modifier
-                .size(playerSizeDp)
-                .offset(
-                    x = laneWidthDp * playerLane + (laneWidthDp - playerSizeDp) / 2,
-                    y = maxHeight - 220.dp
-                )
-        )
+            Image(
+                painter = painterResource(id = R.drawable.player_human),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(playerSizeDp)
+                    .offset(
+                        x = laneWidthDp * playerLane + (laneWidthDp - playerSizeDp) / 2,
+                        y = maxHeight - 220.dp + with(density) { jumpOffset.toDp() }
+                    )
+            )
 
-        Text(
-            text = "Skor: $score",
-            color = Color.White,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = 40.dp)
-        )
-
-        if (isGameOver) {
             Text(
-                text = "OYUN BİTTİ - Skor: $score",
+                text = "Skor: $score",
                 color = Color.White,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.Center)
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = 40.dp)
             )
+        }
+
+        if (!hasStarted) {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "ASTRODASH",
+                    color = Color.White,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Button(
+                    onClick = { restartGame() },
+                    modifier = Modifier.padding(top = 24.dp)
+                ) {
+                    Text("BAŞLA")
+                }
+            }
+        }
+
+        if (isGameOver) {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "OYUN BİTTİ - Skor: $score",
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Button(
+                    onClick = { restartGame() },
+                    modifier = Modifier.padding(top = 16.dp)
+                ) {
+                    Text("TEKRAR OYNA")
+                }
+            }
         }
     }
 }
