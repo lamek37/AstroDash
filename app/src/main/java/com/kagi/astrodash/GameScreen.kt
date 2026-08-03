@@ -1,5 +1,7 @@
 package com.kagi.astrodash
 
+import android.media.AudioAttributes
+import android.media.SoundPool
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -39,8 +42,30 @@ fun GameScreen() {
     var jumpOffset by remember { mutableStateOf(0f) }
     val obstacles = remember { mutableStateListOf<Obstacle>() }
 
+    val context = LocalContext.current
+    val soundPool = remember {
+        SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .build()
+    }
+    val jumpSoundId = remember { soundPool.load(context, R.raw.jump_sound, 1) }
+    val collisionSoundId = remember { soundPool.load(context, R.raw.collision_sound, 1) }
+    val pointSoundId = remember { soundPool.load(context, R.raw.point_sound, 1) }
+    val gameoverSoundId = remember { soundPool.load(context, R.raw.gameover_sound, 1) }
+
+    DisposableEffect(Unit) {
+        onDispose { soundPool.release() }
+    }
+
     LaunchedEffect(isJumping) {
         if (isJumping) {
+            soundPool.play(jumpSoundId, 1f, 1f, 1, 0, 1f)
             val steps = 30
             for (i in 0 until steps) {
                 val progress = i / steps.toFloat()
@@ -49,6 +74,12 @@ fun GameScreen() {
             }
             jumpOffset = 0f
             isJumping = false
+        }
+    }
+
+    LaunchedEffect(isGameOver) {
+        if (isGameOver) {
+            soundPool.play(gameoverSoundId, 1f, 1f, 1, 0, 1f)
         }
     }
 
@@ -73,6 +104,7 @@ fun GameScreen() {
             if (passed.isNotEmpty()) {
                 score += passed.size
                 obstacles.removeAll(passed)
+                soundPool.play(pointSoundId, 1f, 1f, 1, 0, 1f)
             }
 
             val playerY = 1500f
@@ -82,6 +114,7 @@ fun GameScreen() {
                         !isJumping
             }
             if (collided) {
+                soundPool.play(collisionSoundId, 1f, 1f, 1, 0, 1f)
                 isGameOver = true
             }
         }
