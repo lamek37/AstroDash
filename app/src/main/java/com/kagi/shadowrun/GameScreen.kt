@@ -64,7 +64,7 @@ fun GameScreen() {
     val dust = remember { mutableStateListOf<DustParticle>() }
     var sceneInitialized by remember { mutableStateOf(false) }
 
-    // Kasaba temalı engel görselleri + palyaço-yaratık (eski meteor yerine)
+    // Kasaba temalı engel görselleri + palyaço-yaratık (4 farklı poz, eski tek koşan görsel yerine)
     val obstacleDrawables = listOf(
         R.drawable.obs_lamp,
         R.drawable.obs_tire,
@@ -76,7 +76,6 @@ fun GameScreen() {
         R.drawable.ic_creature_3,
         R.drawable.ic_creature_4
     )
-
 
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
@@ -191,21 +190,25 @@ fun GameScreen() {
         R.drawable.wolf_run_5
     )
     var wolfFrameIndex by remember { mutableStateOf(0) }
-    var wolfDistance by remember { mutableStateOf(0f) }
-    LaunchedEffect(hasStarted, isGameOver) {
-        if (!hasStarted) return@LaunchedEffect
-        var t = 0f
-        while (!isGameOver) {
-            delay(16L)
-            t += 0.012f
-            wolfDistance = (kotlin.math.sin(t) + 1f) / 2f
-        }
-    }
+    var wolfChase by remember { mutableStateOf(0f) }
+    var lastWolfMilestone by remember { mutableStateOf(0) }
+    var wolfWobble by remember { mutableStateOf(0f) }
+
     LaunchedEffect(hasStarted, isGameOver) {
         if (!hasStarted) return@LaunchedEffect
         while (!isGameOver) {
             delay(90L)
             wolfFrameIndex = (wolfFrameIndex + 1) % wolfRunFrames.size
+        }
+    }
+    // Hafif organik sallanma - kurt tamamen sabit durmasın
+    LaunchedEffect(hasStarted, isGameOver) {
+        if (!hasStarted) return@LaunchedEffect
+        var t = 0f
+        while (!isGameOver) {
+            delay(16L)
+            t += 0.05f
+            wolfWobble = kotlin.math.sin(t) * 0.06f
         }
     }
 
@@ -240,6 +243,15 @@ fun GameScreen() {
             if (frame % 350 == 0) {
                 speed += 0.8f
                 if (spawnInterval > 70) spawnInterval -= 5
+            }
+
+            // Kurt adam: oyun hızlandıkça (zorlaştıkça) yaklaşır; oyuncu belirli
+            // skor aralıklarını geçince mesafe kazanmış gibi kurt biraz geri çekilir
+            wolfChase = (wolfChase + speed / 6000f).coerceAtMost(1f)
+            val wolfMilestone = score / 12
+            if (wolfMilestone > lastWolfMilestone) {
+                lastWolfMilestone = wolfMilestone
+                wolfChase *= 0.35f
             }
 
             if (frame % spawnInterval == 0) {
@@ -323,6 +335,8 @@ fun GameScreen() {
         isJumping = false
         jumpOffset = 0f
         isShielded = false
+        wolfChase = 0f
+        lastWolfMilestone = 0
         obstacles.clear()
         powerUps.clear()
         hasStarted = true
@@ -456,7 +470,9 @@ fun GameScreen() {
         }
 
         if (hasStarted) {
-            // Kurt adam - oyuncunun ARKASINDA (altında), zaman zaman yaklaşıp kovalayan, sonra geri çekilen
+            // Kurt adam - oyuncunun ARKASINDA (altında); hız arttıkça yaklaşır,
+            // oyuncu skor aralığını geçince mesafe kazanmış gibi geri çekilir
+            val wolfDistance = (wolfChase + wolfWobble).coerceIn(0f, 1f)
             val wolfSizeDp = 60.dp + (50.dp * wolfDistance)
             // uzakken alt kenara yakın (geride), yaklaşınca oyuncuya doğru yükselir (yaklaşır)
             val wolfYOffset = 90.dp - (70.dp * wolfDistance)
