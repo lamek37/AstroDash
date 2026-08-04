@@ -1,4 +1,4 @@
-package com.kagi.astrodash
+package com.kagi.shadowrun
 
 import org.junit.Test
 

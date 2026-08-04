@@ -1,10 +1,10 @@
-package com.kagi.astrodash
+package com.kagi.shadowrun
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.kagi.astrodash.ui.theme.AstroDashTheme
+import com.kagi.shadowrun.ui.theme.AstroDashTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

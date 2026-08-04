@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.kagi.astrodash"
+    namespace = "com.kagi.shadowrun"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.kagi.astrodash"
+        applicationId = "com.kagi.shadowrun"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

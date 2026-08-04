@@ -1,4 +1,4 @@
-package com.kagi.astrodash.ui.theme
+package com.kagi.shadowrun.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
