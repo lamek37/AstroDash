@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -22,7 +23,6 @@ import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
-import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.appopen.AppOpenAd
 import java.util.concurrent.TimeUnit
 
@@ -52,17 +52,22 @@ class MainActivity : ComponentActivity() {
         // 3. 24 Saatlik Geri Çağırma Bildirimini Kur
         scheduleDailyReminder()
 
-        // AdMob Başlatma
-        MobileAds.initialize(this) {
-            if (!appOpenAdRequested) {
-                appOpenAdRequested = true
-                loadAndShowAppOpenAd()
-            }
-        }
-
         setContent {
             GameScreen()
+            // Açılış reklamı ancak onay işlemi bitince istenir
+            LaunchedEffect(Consent.adsReady) {
+                if (Consent.adsReady && !appOpenAdRequested) {
+                    appOpenAdRequested = true
+                    loadAndShowAppOpenAd()
+                }
+            }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // İnternet yokken açıldıysa, oyuna her dönüşte yeniden denenir
+        Consent.check(this)
     }
 
     private fun setupNotificationChannel() {

@@ -15,8 +15,8 @@ android {
         applicationId = "com.kagi.shadowrun"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -57,6 +57,9 @@ dependencies {
 
     // Reklam izleyip can alma özelliği için (Google Mobile Ads / AdMob)
     implementation("com.google.android.gms:play-services-ads:23.5.0")
+
+    // Avrupa (GDPR) reklam onay penceresi için (Google UMP)
+    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
 
     // 24 saatlik bildirimler için (WorkManager)
     implementation("androidx.work:work-runtime-ktx:2.9.0")

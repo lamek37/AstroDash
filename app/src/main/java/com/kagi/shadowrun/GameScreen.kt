@@ -64,7 +64,6 @@ import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
-import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.play.core.review.ReviewManagerFactory
@@ -185,6 +184,7 @@ private const val MISSION_GIANT_TARGET = 6
 private const val MISSION_BONUS_TARGET = 10
 
 private const val SPLASH_MILLIS = 2500L
+private const val SPLASH_MAX_MILLIS = 6000L
 
 private val giantSprites = listOf(R.drawable.obs_shaman_new, R.drawable.obs_vampire)
 
@@ -299,8 +299,9 @@ fun GameScreen() {
         sprites = loaded
         while (true) {
             val elapsed = System.currentTimeMillis() - start
-            if (elapsed >= SPLASH_MILLIS) break
-            splashProgress = maxOf(splashProgress, (elapsed * 100 / SPLASH_MILLIS).toInt())
+            // Onay penceresi gelecekse menüden önce gelsin diye kısa bir süre daha beklenir
+            if (elapsed >= SPLASH_MILLIS && (!Consent.isChecking || elapsed >= SPLASH_MAX_MILLIS)) break
+            splashProgress = maxOf(splashProgress, (elapsed * 100 / SPLASH_MILLIS).toInt()).coerceAtMost(100)
             delay(30L)
         }
         showSplash = false
@@ -521,7 +522,8 @@ fun GameScreen() {
     var isAdLoading by remember { mutableStateOf(false) }
 
     fun loadRewardedAd() {
-        if (isAdLoading || rewardedAd != null) return
+        // Reklam, onay işlemi bitmeden istenmez
+        if (!Consent.adsReady || isAdLoading || rewardedAd != null) return
         isAdLoading = true
         RewardedAd.load(
             context,
@@ -564,7 +566,12 @@ fun GameScreen() {
         ad.show(activity) { earned = true }
     }
 
-    LaunchedEffect(Unit) { MobileAds.initialize(context) { loadRewardedAd() } }
+    LaunchedEffect(Consent.adsReady) { loadRewardedAd() }
+
+    // Onay penceresi açılışta, menüde ya da oyun bitince çıkar; koşuyu bölmez.
+    LaunchedEffect(Consent.pendingForm, hasStarted, showGameOver) {
+        if (!hasStarted || showGameOver) (context as? Activity)?.let { Consent.showPendingForm(it) }
+    }
 
     // ===== EKRAN DURUMUNA BAĞLI İŞLER =====
     SideEffect { Ads.isPlaying = hasStarted }
@@ -1312,6 +1319,12 @@ fun GameScreen() {
                         dailyScoreBest, dailyGiantKills, dailyBonusCollected,
                         m1Claimed, m2Claimed, m3Claimed, pendingStartScore, pendingStartShield
                     )
+                    if (Consent.privacyOptionsRequired) {
+                        Spacer(Modifier.height(16.dp))
+                        ActionButton("🔒 Ad Privacy Options", Color.DarkGray, Color.White) {
+                            (context as? Activity)?.let { Consent.showPrivacyOptions(it) }
+                        }
+                    }
                 }
             } else {
                 Canvas(Modifier.fillMaxSize()) {
