@@ -15,8 +15,8 @@ android {
         applicationId = "com.kagi.shadowrun"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 8
+        versionName = "1.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -38,6 +38,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -53,4 +54,13 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Reklam izleyip can alma özelliği için (Google Mobile Ads / AdMob)
+    implementation("com.google.android.gms:play-services-ads:23.5.0")
+
+    // 24 saatlik bildirimler için (WorkManager)
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
+
+    // Uygulama içi 5 yıldız puanlama penceresi için (Google Play Review)
+    implementation("com.google.android.play:review-ktx:2.0.1")
 }

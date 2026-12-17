@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Imza anahtari ve yuklenen paketler
+/app/release/
+*.jks
+*.keystore
